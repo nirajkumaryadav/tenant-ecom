@@ -87,3 +87,52 @@ Now log in with `owner1` and use the JWT token to call the product/order APIs.
 - Tenant resolution: consider domain/subdomain-based tenant resolution middleware instead of relying on `request.user.tenant` alone.
 - Orders: the sample `Order` model uses a JSONField for items and doesn't handle inventory or transactional integrity. Replace with normalized models and DB transactions for production.
 - Add tests, request validation, rate limiting, logging, and monitoring.
+
+## Repository
+
+The project repository is hosted on GitHub:
+
+https://github.com/nirajkumaryadav/tenant-ecom
+
+## Demo steps (what to show during your presentation)
+
+1. Start the project (PowerShell):
+
+```powershell
+# from repo root
+.\run.ps1
+
+# create superuser if not created yet
+python manage.py createsuperuser
+```
+
+2. Open the admin at http://127.0.0.1:8000/admin/ and create a `Tenant` (e.g. `Demo Store`).
+
+3. Create an owner user in admin and assign the `tenant` and `role = owner` (or use the register endpoint).
+
+4. Obtain JWT tokens (login):
+
+```powershell
+# replace username/password as needed
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/auth/login/' -Method POST -ContentType 'application/json' -Body '{"username":"owner1","password":"password"}' | ConvertTo-Json
+```
+
+5. Use the access token to call product APIs (PowerShell example):
+
+```powershell
+$token = '<ACCESS_TOKEN>'
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/products/' -Method GET -Headers @{ Authorization = "Bearer $token" }
+```
+
+6. Place an order (customer):
+
+```powershell
+# POST to /api/orders/place/ with items and total
+Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/orders/place/' -Method POST -ContentType 'application/json' -Headers @{ Authorization = "Bearer $token" } -Body '{"items":[{"product_id":1,"qty":1,"price":"9.99"}],"total":"9.99"}'
+```
+
+What to highlight:
+
+- The access token contains `tenant_id` and `role` claims (visible in jwt.io) — used for tenant-scoped authorization.
+- Products and Orders are filtered by `request.user.tenant` so each vendor only sees their own data.
+- Roles: owner (full), staff (products/orders), customer (place/view orders).
